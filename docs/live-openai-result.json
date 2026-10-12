@@ -1,0 +1,22 @@
+{
+  "model": "gpt-4o-mini",
+  "max_calls": 2,
+  "output_limit_per_call": 32,
+  "company_slug": "openai-test-e451589f7a",
+  "passed": true,
+  "actual_calls": 2,
+  "input_tokens": 42,
+  "output_tokens": 6,
+  "total_tokens": 48,
+  "estimated_usd": "0.0000099",
+  "stream_events": [
+    "delta",
+    "done",
+    "start",
+    "usage"
+  ],
+  "quota_checked": true,
+  "history_checked": true,
+  "rbac_checked": true,
+  "credential_disabled_and_key_removed": true
+}

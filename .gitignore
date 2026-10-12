@@ -1,0 +1,33 @@
+.env
+.env.*
+!.env.example
+!.env.*.example
+# Local screenshots can contain account and company details.
+docs/screenshots/
+# Credentials and database backups must stay local.
+*.pem
+*.key
+*.p12
+*.pfx
+*.dump
+*.sql
+*.sqlite
+*.sqlite3
+*.db
+*.bak
+backups/
+exports/
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+node_modules/
+dist/
+.runtime/
+*.log
+frontend/test-results/
+frontend/playwright-report/
+*.egg-info/
+*.tsbuildinfo
+backend/build/
