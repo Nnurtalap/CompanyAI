@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import get_settings
 from app.db import get_db
-from app.dependencies import admin_user, current_user, rate_limit
+from app.dependencies import admin_user, current_user, user_rate_limit
 from app.models import (
     Assistant,
     AuditEvent,
@@ -474,7 +474,7 @@ async def list_documents(
     ]
 
 
-@router.post("/documents", status_code=201, dependencies=[Depends(rate_limit)])
+@router.post("/documents", status_code=201, dependencies=[Depends(user_rate_limit)])
 async def upload(
     file: UploadFile = File(),
     kind: str = Form("attachment"),
@@ -488,7 +488,7 @@ async def upload(
     return await documents.upload(db, user, file, kind, chat_id, department_id)
 
 
-@router.put("/documents/{document_id}", dependencies=[Depends(rate_limit)])
+@router.put("/documents/{document_id}", dependencies=[Depends(user_rate_limit)])
 async def replace_document(
     document_id: UUID,
     file: UploadFile = File(),

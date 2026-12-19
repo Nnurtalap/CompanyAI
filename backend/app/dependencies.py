@@ -47,9 +47,30 @@ async def admin_user(user: User = Depends(current_user)) -> User:
     return user
 
 
+async def refresh_rate_limit(request: Request):
+    try:
+        payload = decode(request.cookies.get("refresh_token", ""), "refresh")
+        session_id = UUID(payload["sid"])
+    except (jwt.InvalidTokenError, ValueError, KeyError):
+        return await rate_limit(request)
+    await enforce_limit(request, f"refresh:session:{session_id}")
+
+
+async def user_rate_limit(request: Request, user: User = Depends(current_user)):
+    # Employees behind one reverse proxy must not consume each other's request allowance.
+    route = request.scope["route"].path
+    await enforce_limit(request, f"{route}:user:{user.id}")
+
+
 async def rate_limit(request: Request):
-    # Never trust user-supplied forwarded headers.
-    key = f"rate:{request.url.path}:{request.client.host if request.client else 'unknown'}"
+    # Use the route template to avoid a new bucket for every dialog.
+    scope = request.client.host if request.client else "unknown"
+    route = request.scope["route"].path
+    await enforce_limit(request, f"{route}:{scope}")
+
+
+async def enforce_limit(request: Request, bucket: str):
+    key = f"rate:{bucket}"
     script = "local n=redis.call('INCR',KEYS[1]); if n==1 then redis.call('EXPIRE',KEYS[1],60) end; return n"
     try:
         count = await request.app.state.redis.eval(script, 1, key)

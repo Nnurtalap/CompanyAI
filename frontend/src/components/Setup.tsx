@@ -21,19 +21,18 @@ export function Setup() {
   const steps = query.data.steps,
     completed = steps.filter((s) => s.done).length;
   const next = steps.find((s) => !s.done);
+  if (!next) return null;
   return (
     <section className="setup-panel" aria-label="Первый запуск">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <p className="section-kicker flex items-center gap-2">
             <Sparkles size={15} />
-            Ваше пространство, готовое к работе
+            Первый запуск
           </p>
-          <h2 className="text-xl font-semibold tracking-tight">
-            {next ? 'Настроим AI для вашей команды' : 'Всё готово. Создавайте больше.'}
-          </h2>
+          <h2 className="text-xl font-semibold tracking-tight">Настроим AI для вашей команды</h2>
           <p className="mt-2 text-xs text-muted-foreground">
-            {completed} из {steps.length} шагов выполнено · прогресс обновляется автоматически
+            {completed} из {steps.length} шагов выполнено
           </p>
         </div>
         {next && (

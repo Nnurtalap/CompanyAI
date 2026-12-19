@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.db import get_db
-from app.dependencies import admin_user, current_user, rate_limit
+from app.dependencies import admin_user, current_user, user_rate_limit
 from app.llm.base import ProviderError
 from app.llm.providers import make_provider
 from app.models import AvailableModel, Credential, User
@@ -34,7 +34,10 @@ async def list_providers(user: User = Depends(admin_user), db: AsyncSession = De
 
 
 @router.post(
-    "/providers", response_model=ProviderOut, status_code=201, dependencies=[Depends(rate_limit)]
+    "/providers",
+    response_model=ProviderOut,
+    status_code=201,
+    dependencies=[Depends(user_rate_limit)],
 )
 async def create(
     data: ProviderCreate, user: User = Depends(admin_user), db: AsyncSession = Depends(get_db)
@@ -63,7 +66,7 @@ async def remove(
 @router.post(
     "/providers/{credential_id}/test",
     response_model=ProviderTestOut,
-    dependencies=[Depends(rate_limit)],
+    dependencies=[Depends(user_rate_limit)],
 )
 async def test(
     credential_id: UUID, user: User = Depends(admin_user), db: AsyncSession = Depends(get_db)
@@ -97,6 +100,7 @@ async def test(
 async def add_models(
     credential_id: UUID,
     data: list[ModelInput],
+    grant_self: bool = False,
     user: User = Depends(admin_user),
     db: AsyncSession = Depends(get_db),
 ):
@@ -108,7 +112,7 @@ async def add_models(
     record(
         db, user, "model.add", credential.id, {"identifiers": [m.model_identifier for m in data]}
     )
-    await service.add_models(db, credential, data)
+    await service.add_models(db, credential, data, grant_to=user if grant_self else None)
 
 
 @router.get("/models", response_model=list[ModelOut])

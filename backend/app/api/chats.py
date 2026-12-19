@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.db import get_db
-from app.dependencies import current_user, rate_limit
+from app.dependencies import current_user, user_rate_limit
 from app.models import Chat, Message, User
 from app.repositories.resources import own_chat
 from app.schemas.contracts import (
@@ -91,7 +91,9 @@ async def delete(
     return Response(status_code=204)
 
 
-@router.post("/{chat_id}/messages", response_model=GenerateOut, dependencies=[Depends(rate_limit)])
+@router.post(
+    "/{chat_id}/messages", response_model=GenerateOut, dependencies=[Depends(user_rate_limit)]
+)
 async def generate(
     chat_id: UUID,
     data: GenerateInput,
@@ -104,7 +106,7 @@ async def generate(
 @router.post(
     "/{chat_id}/stream",
     responses={200: {"content": {"text/event-stream": {}}}},
-    dependencies=[Depends(rate_limit)],
+    dependencies=[Depends(user_rate_limit)],
 )
 async def stream(
     chat_id: UUID,

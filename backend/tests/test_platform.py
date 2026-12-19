@@ -391,3 +391,118 @@ async def test_body_size_limit(client):
         "/api/v1/auth/login", content=b"x" * 70000, headers={"Content-Type": "application/json"}
     )
     assert response.status_code == 413
+
+
+@pytest.mark.parametrize("failure", ["timeout", "empty", "success"])
+async def test_regenerate_preserves_last_complete_answer(client, tenant, monkeypatch, failure):
+    from app.llm.base import LLMEvent
+
+    _, headers, models = tenant
+    chat_id = await create_chat(client, headers)
+    url = f"/api/v1/chats/{chat_id}"
+    original = await client.post(url + "/messages", headers=headers, json=body(models[0]["id"]))
+    assert original.status_code == 200
+
+    async def replacement(self, *args):
+        if failure == "timeout":
+            yield LLMEvent(text="partial")
+            raise TimeoutError
+        yield LLMEvent(text="new answer" if failure == "success" else "")
+        yield LLMEvent(input_tokens=1, output_tokens=2, exact=True)
+
+    monkeypatch.setattr(MockProvider, "stream", replacement)
+    result = await client.post(
+        url + "/messages", headers=headers, json=body(models[0]["id"], content="", regenerate=True)
+    )
+    assert result.status_code == (200 if failure == "success" else 502)
+    messages = (await client.get(url, headers=headers)).json()["messages"]
+    assert len(messages) == 2
+    assert messages[-1]["content"] == (
+        "new answer" if failure == "success" else original.json()["content"]
+    )
+
+
+async def test_model_report_scope_cost_and_latency(client, tenant):
+    from sqlalchemy import update
+
+    _, headers, models = tenant
+    url = "/api/v1/analytics/model-report"
+    chat_id = await create_chat(client, headers)
+    for _ in range(2):
+        r = await client.post(
+            f"/api/v1/chats/{chat_id}/messages", headers=headers, json=body(models[0]["id"])
+        )
+        assert r.status_code == 200
+        assert r.json()["usage"]["duration_ms"] >= 0
+    assert (await client.get(url, headers=headers)).json()["rows"] == []
+    assert (await client.get(url + "?demo=true", headers=headers)).json()["rows"][0][
+        "requests"
+    ] == 2
+    async with Session() as db:
+        await db.execute(update(Usage).values(model_label="ollama/pilot", duration_ms=240))
+        await db.execute(
+            update(Usage)
+            .where(Usage.id == UUID(r.json()["usage"]["id"]))
+            .values(status="failed", estimated_cost=None, duration_ms=5000, is_estimated=True)
+        )
+        await db.commit()
+    row = (await client.get(url, headers=headers)).json()["rows"][0]
+    assert row["completed"] == row["errors"] == row["missing_prices"] == 1
+    assert row["p50_ms"] == row["p95_ms"] == 240
+    assert row["estimated_tokens_requests"] == 1
+    _, employee, _ = await create_employee(client, headers)
+    assert (await client.get(url, headers=employee)).status_code == 403
+    _, other = await register(client, "another-team")
+    assert (await client.get(url, headers=other)).json()["rows"] == []
+
+
+async def test_provider_self_access_is_opt_in_and_idempotent(client, tenant):
+    _, headers, _ = tenant
+    created = await client.post("/api/v1/providers", headers=headers, json={"provider": "mock"})
+    assert created.status_code == 201
+    endpoint = "/api/v1/providers/" + created.json()["id"] + "/models"
+    data = [{"model_identifier": "mock-standard", "display_name": "New deployment"}]
+    assert (await client.post(endpoint, headers=headers, json=data)).status_code == 204
+    available = "/api/v1/models/available"
+    assert len((await client.get(available, headers=headers)).json()) == 2
+    for _ in range(2):
+        response = await client.post(endpoint + "?grant_self=true", headers=headers, json=data)
+        assert response.status_code == 204
+    assert len((await client.get(available, headers=headers)).json()) == 3
+    _, employee, _ = await create_employee(client, headers)
+    assert (
+        await client.post(endpoint + "?grant_self=true", headers=employee, json=data)
+    ).status_code == 403
+    assert (await client.get(available, headers=employee)).json() == []
+
+
+async def test_refresh_rate_limit_is_per_signed_session(client, tenant):
+    async def refresh():
+        return await client.post(
+            "/api/v1/auth/refresh",
+            headers={
+                "Origin": "http://localhost:3000",
+                "X-CSRF-Token": client.cookies.get("csrf_token"),
+            },
+        )
+
+    for _ in range(30):
+        assert (await refresh()).status_code == 200
+    assert (await refresh()).status_code == 429
+    await register(client, "another-session")
+    assert (await refresh()).status_code == 200
+
+
+async def test_chat_rate_limit_is_per_user_across_dialogs(client, tenant):
+    _, headers, _ = tenant
+    _, other, _ = await create_employee(client, headers)
+
+    async def forbidden_model(auth):
+        return await client.post(
+            f"/api/v1/chats/{uuid4()}/messages", headers=auth, json=body(str(uuid4()))
+        )
+
+    for _ in range(30):
+        assert (await forbidden_model(headers)).status_code == 403
+    assert (await forbidden_model(headers)).status_code == 429
+    assert (await forbidden_model(other)).status_code == 403

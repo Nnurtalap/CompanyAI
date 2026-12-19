@@ -116,6 +116,18 @@ class MockProvider(LLMProvider):
             + prompt
             + "\n\n1. Уточните цель и ожидаемый результат.\n2. Разбейте задачу на проверяемые шаги.\n3. Сравните результат с критериями.\n\nВы можете подключить реальную модель в настройках провайдеров."
         )
+        # Deterministic examples for the built-in delivery exercise, visibly labelled.
+        if prompt.startswith(
+            "Клиент просит перенести доставку на пятницу. Напиши ответ до 50 слов."
+        ):
+            sample = (
+                "Добрый день! Уточните, пожалуйста, удобное время доставки в пятницу. "
+                "Мы проверим доступные интервалы на складе и вернёмся с подтверждением."
+                if model == "mock-standard"
+                else "Здравствуйте! В пятницу вам удобнее получить заказ утром или после обеда? "
+                "Уточню у склада, получится ли перенести доставку, и сразу напишу вам."
+            )
+            reply = "**Демо · готовый пример ответа**\n\n" + sample
         # Mock token = four UTF-8 bytes; the limit is strict even for Cyrillic.
         reply = reply.encode()[: max_output * 4].decode("utf-8", errors="ignore")
         for offset in range(0, len(reply), 12):

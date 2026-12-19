@@ -179,3 +179,54 @@ async def personal_usage(db, user, page, page_size):
         )
     ).all()
     return [UsageOut.model_validate(r) for r in rows]
+
+
+async def model_report(db, actor, period, demo):
+    """Only finished, dispatched requests. Historical prices come from Usage."""
+    from zoneinfo import ZoneInfo
+
+    from app.schemas.contracts import ModelReport
+
+    org = await db.get(Organization, actor.organization_id)
+    today = datetime.now(ZoneInfo(org.timezone)).replace(hour=0, minute=0, second=0, microsecond=0)
+    first = today - timedelta(days=period - 1)
+    last = today + timedelta(days=1)
+    success = Usage.status == "completed"
+
+    def percentile(fraction):
+        return func.percentile_disc(fraction).within_group(Usage.duration_ms).filter(success)
+
+    is_mock = Usage.model_label.startswith("mock/")
+    statement = (
+        select(
+            Usage.model_label.label("model"),
+            func.count().label("requests"),
+            func.count().filter(success).label("completed"),
+            func.count().filter(Usage.status.in_(["failed", "interrupted"])).label("errors"),
+            func.count().filter(Usage.status == "cancelled").label("cancelled"),
+            func.sum(Usage.total_tokens).label("tokens"),
+            percentile(0.50).label("p50_ms"),
+            percentile(0.95).label("p95_ms"),
+            func.count().filter(Usage.is_estimated).label("estimated_tokens_requests"),
+            func.count().filter(Usage.estimated_cost.is_(None)).label("missing_prices"),
+            func.coalesce(func.sum(Usage.estimated_cost), 0).label("priced_cost"),
+        )
+        .where(
+            Usage.organization_id == actor.organization_id,
+            Usage.dispatched,
+            Usage.status != "pending",
+            Usage.created_at >= first.astimezone(UTC),
+            Usage.created_at < last.astimezone(UTC),
+            is_mock if demo else ~is_mock,
+        )
+        .group_by(Usage.model_label)
+        .order_by(func.count().desc(), Usage.model_label)
+    )
+    rows = (await db.execute(statement)).mappings().all()
+    return ModelReport(
+        organization=org.name,
+        timezone=org.timezone,
+        first_day=first.date().isoformat(),
+        last_day=today.date().isoformat(),
+        rows=rows,
+    )

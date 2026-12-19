@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowUpRight, MessageSquare } from 'lucide-react';
+import { ArrowUpRight, MessageSquare, Columns2, FileChartColumn } from 'lucide-react';
 import { request } from '../lib/api';
 import { Setup } from '../components/Setup';
 import { number } from '../lib/utils';
@@ -40,7 +40,7 @@ export function UsageChart({ days }: { days: Overview['days'] }) {
   }, []);
   const max = Math.max(...days.map((d) => d.tokens), 1),
     h = 180;
-  const x = (i: number) => 40 + (i * (w - 52)) / Math.max(days.length - 1, 1);
+  const x = (i: number) => 66 + (i * (w - 78)) / Math.max(days.length - 1, 1);
   const y = (n: number) => h - 15 - (n / max) * (h - 40);
   const points = days.map((d, i) => x(i) + ',' + y(d.tokens)).join(' ');
   return (
@@ -56,7 +56,7 @@ export function UsageChart({ days }: { days: Overview['days'] }) {
         {[0, 0.5, 1].map((v) => (
           <g key={v}>
             <line
-              x1={40}
+              x1={66}
               y1={y(max * v)}
               x2={w - 12}
               y2={y(max * v)}
@@ -64,7 +64,10 @@ export function UsageChart({ days }: { days: Overview['days'] }) {
               opacity=".1"
             />
             <text x={0} y={y(max * v) + 4} fill="currentColor" opacity=".55" fontSize={10}>
-              {number(Math.round(max * v))}
+              {new Intl.NumberFormat('ru-RU', {
+                notation: 'compact',
+                maximumFractionDigits: 1,
+              }).format(Math.round(max * v))}
             </text>
           </g>
         ))}
@@ -184,15 +187,23 @@ export function Dashboard() {
       <PageTitle
         eyebrow="Управление компанией"
         title={org.data?.name || 'Обзор компании'}
-        description="Команда, доступ и использование AI."
+        description="Доступ сотрудников и активность команды"
         action={
-          <Button asChild>
-            <Link to="/chat">
-              <MessageSquare size={16} />
-              Открыть AI-чат
-              <ArrowUpRight size={16} />
-            </Link>
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" asChild>
+              <Link to="/compare">
+                <Columns2 size={16} />
+                Сравнить модели
+              </Link>
+            </Button>
+            <Button asChild>
+              <Link to="/chat">
+                <MessageSquare size={16} />
+                Открыть AI-чат
+                <ArrowUpRight size={16} />
+              </Link>
+            </Button>
+          </div>
         }
       />
       <ErrorBox error={org.error} />
@@ -213,7 +224,15 @@ export function Dashboard() {
       </div>
       <div className="mb-6 mt-10 flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-xl font-semibold tracking-tight">Активность команды</h2>
-        <PeriodSelect value={period} onChange={setPeriod} />
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" asChild>
+            <Link to="/admin/report">
+              <FileChartColumn size={15} />
+              Отчёт по моделям
+            </Link>
+          </Button>
+          <PeriodSelect value={period} onChange={setPeriod} />
+        </div>
       </div>
       <div className="analytics-grid">
         <section className="section-surface">

@@ -45,6 +45,7 @@ class Prepared:
     temperature: float | None
     reserved: int
     input_bound: int
+    replace_id: UUID | None = None
 
 
 async def allowed_model(db, user, model_id):
@@ -234,8 +235,10 @@ async def prepare(db, actor, chat_id, data) -> Prepared:
     await db.flush()
     chat.active_request_id, chat.selected_model_id = usage.id, model.id
     chat.updated_at = datetime.now(UTC)
-    if data.regenerate and len(history) < len(chat.messages):
-        await db.delete(chat.messages[-1])
+    # Keep the original reply available until the replacement has succeeded.
+    replace_id = (
+        chat.messages[-1].id if data.regenerate and len(history) < len(chat.messages) else None
+    )
     if not data.regenerate:
         db.add(
             Message(
@@ -257,6 +260,7 @@ async def prepare(db, actor, chat_id, data) -> Prepared:
         data.temperature,
         amount,
         input_bound,
+        replace_id,
     )
 
 
@@ -293,6 +297,11 @@ async def execute(prepared: Prepared):
                     and piece.output_tokens is not None
                 ):
                     exact = piece
+        if not text.strip():
+            raise ProviderError(
+                "empty_response",
+                "Модель не вернула текст. Попробуйте другую модель или увеличьте лимит ответа.",
+            )
     except (asyncio.CancelledError, GeneratorExit):
         status = "cancelled"
         raise
@@ -334,6 +343,7 @@ async def execute(prepared: Prepared):
                     exact is None,
                     text,
                     duration_ms=int((time.monotonic() - started) * 1000),
+                    replace_id=prepared.replace_id,
                 )
 
         task = asyncio.create_task(finalize())

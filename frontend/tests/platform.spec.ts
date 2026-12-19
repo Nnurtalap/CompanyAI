@@ -241,3 +241,61 @@ test('disabled connection: retain old grants and assign a model from an active c
   await expect(page.getByLabel('Модель чата').locator('option')).toHaveCount(1);
   await expect(page.getByLabel('Модель чата').locator('option')).toHaveText('mock-standard');
 });
+
+test('compare streamed replies, open history and export a separate demo report', async ({
+  page,
+}) => {
+  await register(page, Date.now().toString());
+  await page.getByRole('link', { name: 'Сравнить модели' }).first().click();
+  await page.getByRole('button', { name: 'Поддержка' }).click();
+  await page.getByRole('button', { name: 'Сравнить ответы' }).click();
+  await expect(page.getByText('Готово', { exact: true })).toHaveCount(2);
+  await expect(page.getByText('Демо · готовый пример ответа')).toHaveCount(2);
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Скачать Markdown' }).click();
+  expect((await download).suggestedFilename()).toBe('companyai-comparison.md');
+  await page.screenshot({ path: '../docs/screenshots/compare.png' });
+  await page.setViewportSize({ width: 375, height: 844 });
+  await noOverflow(page, 375);
+  await expect
+    .poll(() => page.locator('main').evaluate((el) => el.scrollWidth - el.clientWidth))
+    .toBeLessThanOrEqual(1);
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.getByRole('link', { name: 'Открыть чат' }).first().click();
+  await expect(page.locator('.markdown').getByText('Демо · готовый пример ответа')).toBeVisible();
+  await page.reload();
+  await expect(page.getByText('Демо · готовый пример ответа')).toBeVisible();
+  await page.goto('/admin/report');
+  await expect(page.getByText('За этот период нет запросов к рабочим моделям')).toBeVisible();
+  await page.getByRole('button', { name: 'Демо', exact: true }).click();
+  await expect(page.locator('tbody tr')).toHaveCount(2);
+  await page.screenshot({ path: '../docs/screenshots/model-report.png' });
+  const csv = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Скачать CSV' }).click();
+  expect((await csv).suggestedFilename()).toContain('companyai-demo-');
+  await page.setViewportSize({ width: 375, height: 844 });
+  await noOverflow(page, 375);
+});
+
+test('only the failed side of a comparison is retried', async ({ page }) => {
+  await register(page, Date.now().toString());
+  await page.goto('/compare');
+  let attempts = 0;
+  const models: string[] = [];
+  await page.route('**/api/v1/chats/*/stream', async (route) => {
+    models.push(route.request().postDataJSON().model_id);
+    attempts++;
+    if (attempts === 1) {
+      await route.fulfill({ status: 429, json: { detail: 'Превышена тестовая квота' } });
+    } else await route.continue();
+  });
+  await page.getByRole('button', { name: 'Продажи' }).click();
+  await page.getByRole('button', { name: 'Сравнить ответы' }).click();
+  await expect(page.getByText('Превышена тестовая квота')).toBeVisible();
+  await expect(page.getByText('Готово', { exact: true })).toHaveCount(1);
+  await page.getByRole('button', { name: 'Повторить запрос' }).click();
+  await expect(page.getByText('Готово', { exact: true })).toHaveCount(2);
+  expect(attempts).toBe(3);
+  expect(models[0]).toEqual(models[2]);
+  expect(models[1]).not.toEqual(models[0]);
+});

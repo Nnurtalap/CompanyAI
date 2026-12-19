@@ -1,0 +1,19 @@
+# Local inference stays on the private Compose network.
+services:
+  backend:
+    environment:
+      OLLAMA_ORIGIN: http://ollama:11434
+    depends_on:
+      ollama:
+        condition: service_healthy
+  ollama:
+    image: ollama/ollama:latest
+    volumes:
+      - ollama_cache:/root/.ollama
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 8s
+      timeout: 5s
+      retries: 15
+volumes:
+  ollama_cache:

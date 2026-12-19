@@ -283,6 +283,7 @@ class GenerateInput(BaseModel):
 
 
 class UsageOut(ORM):
+    duration_ms: int | None = None
     id: UUID
     model_label: str
     input_tokens: int
@@ -321,3 +322,25 @@ class AnalyticsRow(BaseModel):
     output_tokens: int
     total_tokens: int
     estimated_cost: Decimal | None
+
+
+class ModelPerformance(BaseModel):
+    model: str
+    requests: int
+    completed: int
+    errors: int
+    cancelled: int
+    tokens: int
+    p50_ms: int | None
+    p95_ms: int | None
+    estimated_tokens_requests: int
+    missing_prices: int
+    priced_cost: Decimal
+
+
+class ModelReport(BaseModel):
+    organization: str
+    timezone: str
+    first_day: str
+    last_day: str
+    rows: list[ModelPerformance]

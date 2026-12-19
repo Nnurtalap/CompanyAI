@@ -123,7 +123,7 @@ export function ChatPage() {
   const messages = drafts ?? detail.data?.messages ?? [];
   useEffect(() => {
     if (models.data?.length && !models.data.some((m) => m.id === modelId))
-      setModelId(models.data[0].id);
+      setModelId((models.data.find((m) => m.provider !== 'mock') || models.data[0]).id);
   }, [models.data, modelId]);
   useEffect(() => {
     if (
@@ -131,7 +131,7 @@ export function ChatPage() {
       models.data?.some((m) => m.id === detail.data?.selected_model_id)
     )
       setModelId(detail.data.selected_model_id);
-  }, [detail.data?.id, models.data]);
+  }, [detail.data?.id, detail.data?.selected_model_id, models.data]);
   useEffect(() => {
     bottom.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
   }, [messages.length, messages[messages.length - 1]?.content]);
@@ -144,6 +144,8 @@ export function ChatPage() {
       cache.invalidateQueries({ queryKey: ['usage'] }),
       cache.invalidateQueries({ queryKey: ['overview'] }),
       cache.invalidateQueries({ queryKey: ['analytics'] }),
+      cache.invalidateQueries({ queryKey: ['quality'] }),
+      cache.invalidateQueries({ queryKey: ['model-report'] }),
       cache.invalidateQueries({ queryKey: ['setup'] }),
       cache.invalidateQueries({ queryKey: ['budgets'] }),
       cache.invalidateQueries({ queryKey: ['notifications'] }),

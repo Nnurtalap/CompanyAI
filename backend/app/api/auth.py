@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, Request, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db import get_db
-from app.dependencies import current_user, rate_limit
+from app.dependencies import current_user, rate_limit, refresh_rate_limit, user_rate_limit
 from app.models import User
 from app.schemas.contracts import (
     AcceptInvite,
@@ -31,7 +31,7 @@ async def login(data: Login, response: Response, db: AsyncSession = Depends(get_
     return await auth.login(db, data, response)
 
 
-@router.post("/refresh", response_model=AuthOut, dependencies=[Depends(rate_limit)])
+@router.post("/refresh", response_model=AuthOut, dependencies=[Depends(refresh_rate_limit)])
 async def refresh(request: Request, response: Response, db: AsyncSession = Depends(get_db)):
     return await auth.refresh(db, request, response)
 
@@ -62,7 +62,7 @@ async def profile(
     return user
 
 
-@router.put("/password", status_code=204, dependencies=[Depends(rate_limit)])
+@router.put("/password", status_code=204, dependencies=[Depends(user_rate_limit)])
 async def change_password(
     data: PasswordChange, user: User = Depends(current_user), db: AsyncSession = Depends(get_db)
 ):

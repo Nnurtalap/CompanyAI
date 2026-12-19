@@ -318,7 +318,7 @@ async def list_providers(db, actor):
     return [provider_view(c) for c in credentials]
 
 
-async def add_models(db, credential, models):
+async def add_models(db, credential, models, *, grant_to=None):
     available = set(await make_provider(credential).get_available_models())
     if any(m.model_identifier not in available for m in models):
         raise HTTPException(400, "Модель отсутствует в каталоге провайдера")
@@ -346,6 +346,36 @@ async def add_models(db, credential, models):
                 )
             )
             existing.add(m.model_identifier)
+    if grant_to and models:
+        from sqlalchemy.dialects.postgresql import insert
+
+        from app.services.budgets import lock_organization
+
+        await lock_organization(db, grant_to.organization_id)
+        await db.flush()
+        model_ids = (
+            await db.scalars(
+                select(AvailableModel.id).where(
+                    AvailableModel.organization_id == grant_to.organization_id,
+                    AvailableModel.provider_credential_id == credential.id,
+                    AvailableModel.model_identifier.in_([m.model_identifier for m in models]),
+                    AvailableModel.is_enabled,
+                )
+            )
+        ).all()
+        if model_ids:
+            await db.execute(
+                insert(EmployeeModelAccess)
+                .values([{"user_id": grant_to.id, "model_id": model_id} for model_id in model_ids])
+                .on_conflict_do_nothing()
+            )
+            record(
+                db,
+                grant_to,
+                "model.self_access",
+                credential.id,
+                {"models": [str(i) for i in model_ids]},
+            )
     await db.commit()
 
 
@@ -365,7 +395,10 @@ async def create_provider(db, actor, data):
     db.add(credential)
     await db.flush()
     record(db, actor, "provider.create", credential.id, {"provider": credential.provider})
-    await add_models(db, credential, data.models)
+    if data.models:
+        await add_models(db, credential, data.models)
+    else:
+        await db.commit()
     return await tenant_resource(
         db,
         Credential,

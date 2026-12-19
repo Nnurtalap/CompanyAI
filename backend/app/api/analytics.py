@@ -4,7 +4,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.db import get_db
 from app.dependencies import admin_user, current_user
 from app.models import User
-from app.schemas.contracts import AnalyticsOverview, AnalyticsRow, UsageOut
+from app.schemas.contracts import AnalyticsOverview, AnalyticsRow, ModelReport, UsageOut
 from app.services import analytics as service
 
 router = APIRouter(tags=["Analytics"])
@@ -148,3 +148,13 @@ async def export(
         media_type="text/csv; charset=utf-8",
         headers={"Content-Disposition": f'attachment; filename="companyai-{group}-{period}d.csv"'},
     )
+
+
+@router.get("/analytics/model-report", response_model=ModelReport)
+async def model_report(
+    period: int = Query(30, ge=7, le=90),
+    demo: bool = False,
+    user: User = Depends(admin_user),
+    db: AsyncSession = Depends(get_db),
+):
+    return await service.model_report(db, user, period, demo)

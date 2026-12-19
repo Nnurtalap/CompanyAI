@@ -41,6 +41,7 @@ export function Providers() {
   } | null>(null);
   const [selection, setSelection] = useState<string[]>([]);
   const [search, setSearch] = useState('');
+  const [grantSelf, setGrantSelf] = useState(false);
   const [showAll, setShowAll] = useState(false);
   const [rotate, setRotate] = useState<Provider | null>(null);
   const [key, setKey] = useState('');
@@ -56,6 +57,8 @@ export function Providers() {
     cache.invalidateQueries({ queryKey: ['models'] });
     cache.invalidateQueries({ queryKey: ['available-models'] });
     cache.invalidateQueries({ queryKey: ['setup'] });
+    cache.invalidateQueries({ queryKey: ['employees'] });
+    cache.invalidateQueries({ queryKey: ['overview'] });
   };
   const inspect = async (p: Provider) => {
     setBusy(true);
@@ -74,6 +77,7 @@ export function Providers() {
         },
       }));
       setSelection([]);
+      setGrantSelf(p.provider !== 'mock');
       setSearch('');
       setCatalog({ provider: p, models: result.available_models, details: result.catalog });
       setShowAll(false);
@@ -98,7 +102,10 @@ export function Providers() {
     try {
       const provider = await post<Provider>('/providers', {
         ...values,
-        base_url: values.base_url || null,
+        api_key: ['mock', 'ollama'].includes(values.provider) ? '' : values.api_key.trim(),
+        base_url: ['openai', 'ollama'].includes(values.provider)
+          ? values.base_url.trim() || null
+          : null,
         models: [],
       });
       setCreate(false);
@@ -155,7 +162,9 @@ export function Providers() {
                     <p className="mt-0.5 text-xs text-muted-foreground">
                       {p.provider === 'mock'
                         ? 'Демонстрационная интеграция'
-                        : 'Собственный API-ключ'}
+                        : p.provider === 'ollama'
+                          ? 'Локальная модель'
+                          : 'Собственный API-ключ'}
                     </p>
                   </div>
                 </div>
@@ -238,7 +247,14 @@ export function Providers() {
       <Modal open={create} onOpenChange={setCreate} title="Подключение провайдера">
         <form onSubmit={submit}>
           <Field label="Провайдер">
-            <select {...form.register('provider')}>
+            <select
+              {...form.register('provider', {
+                onChange: () => {
+                  form.setValue('api_key', '');
+                  form.setValue('base_url', '');
+                },
+              })}
+            >
               <option value="openai">OpenAI</option>
               <option value="anthropic">Anthropic Claude</option>
               <option value="gemini">Google Gemini</option>
@@ -337,6 +353,14 @@ export function Providers() {
                 </p>
               )}
             </div>
+            <label className="my-4 flex gap-2 text-sm items-center">
+              <input
+                type="checkbox"
+                checked={grantSelf}
+                onChange={(e) => setGrantSelf(e.target.checked)}
+              />
+              Дать мне доступ к выбранным моделям
+            </label>
             <ErrorBox error={error} />
             <Button
               className="mt-5 w-full"
@@ -345,7 +369,7 @@ export function Providers() {
                 setBusy(true);
                 try {
                   await post(
-                    '/providers/' + catalog.provider.id + '/models',
+                    '/providers/' + catalog.provider.id + '/models?grant_self=' + grantSelf,
                     selection.map((model_identifier) => ({
                       model_identifier,
                       display_name: model_identifier,
@@ -354,7 +378,11 @@ export function Providers() {
                   );
                   invalidate();
                   setCatalog(null);
-                  setSuccess('Модели подключены. Назначьте доступ сотрудникам.');
+                  setSuccess(
+                    grantSelf
+                      ? 'Модели добавлены. Перейдите в AI-чат или сравните ответы.'
+                      : 'Модели подключены. Назначьте доступ сотрудникам.',
+                  );
                 } catch (e) {
                   setError(e);
                 } finally {

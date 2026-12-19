@@ -12,5 +12,5 @@ export const money = (value: string | number | null) =>
     : new Intl.NumberFormat('en-US', {
         style: 'currency',
         currency: 'USD',
-        maximumFractionDigits: 5,
+        maximumFractionDigits: 8,
       }).format(Number(value));

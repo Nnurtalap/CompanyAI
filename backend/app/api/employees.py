@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, Query, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db import get_db
-from app.dependencies import admin_user, current_user, rate_limit
+from app.dependencies import admin_user, current_user, user_rate_limit
 from app.models import User
 from app.schemas.contracts import (
     AccessPatch,
@@ -39,7 +39,7 @@ async def list_employees(
 
 
 @router.post(
-    "/employees", response_model=InviteOut, status_code=201, dependencies=[Depends(rate_limit)]
+    "/employees", response_model=InviteOut, status_code=201, dependencies=[Depends(user_rate_limit)]
 )
 async def create(
     data: EmployeeCreate, user: User = Depends(admin_user), db: AsyncSession = Depends(get_db)
@@ -87,7 +87,7 @@ async def delete(
 @router.post(
     "/employees/{employee_id}/invitation",
     response_model=InviteOut,
-    dependencies=[Depends(rate_limit)],
+    dependencies=[Depends(user_rate_limit)],
 )
 async def reissue(
     employee_id: UUID, user: User = Depends(admin_user), db: AsyncSession = Depends(get_db)

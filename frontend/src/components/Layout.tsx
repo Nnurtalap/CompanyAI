@@ -4,6 +4,8 @@ import { useQuery } from '@tanstack/react-query';
 import * as Dialog from '@radix-ui/react-dialog';
 import {
   Layers3,
+  Columns2,
+  FileChartColumn,
   LayoutDashboard,
   Users,
   Plug,
@@ -40,6 +42,7 @@ const adminLinks = [
   { to: '/admin/budgets', label: 'Бюджеты', icon: Wallet },
   { to: '/admin/audit', label: 'Журнал изменений', icon: ScrollText },
   { to: '/admin/analytics', label: 'Аналитика', icon: BarChart3 },
+  { to: '/admin/report', label: 'Отчёт по моделям', icon: FileChartColumn },
   { to: '/admin/company', label: 'Настройки компании', icon: Building2 },
 ];
 export function Layout() {
@@ -72,6 +75,7 @@ export function Layout() {
     (isChat
       ? 'AI-чат'
       : {
+          '/compare': 'Сравнение моделей',
           '/history': 'История чатов',
           '/assistants': 'Помощники',
           '/knowledge': 'База знаний',
@@ -102,6 +106,7 @@ export function Layout() {
       <nav className="sidebar-navigation" aria-label="Основная навигация">
         <p className="nav-section">Рабочее пространство</p>
         {nav('/chat', 'AI-чат', MessageSquare)}
+        {nav('/compare', 'Сравнить модели', Columns2)}
         {nav('/history', 'История чатов', History)}
         {nav('/assistants', 'Помощники', Sparkles)}
         {nav('/knowledge', 'База знаний', BookOpen)}

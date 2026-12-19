@@ -89,6 +89,7 @@ async def settle(
     estimated: bool,
     content: str = "",
     duration_ms: int | None = None,
+    replace_id: UUID | None = None,
 ) -> Usage:
     from app.models import Chat, Message
     from app.services.budgets import lock_organization, notify_thresholds
@@ -123,7 +124,18 @@ async def settle(
         )
     )
     if usage.chat_id:
-        if content:
+        if replace_id is not None:
+            if status == "completed" and content.strip():
+                await db.execute(
+                    update(Message)
+                    .where(
+                        Message.id == replace_id,
+                        Message.chat_id == usage.chat_id,
+                        Message.role == "assistant",
+                    )
+                    .values(content=content, sources=usage.sources, created_at=datetime.now(UTC))
+                )
+        elif content:
             db.add(
                 Message(
                     chat_id=usage.chat_id, role="assistant", content=content, sources=usage.sources

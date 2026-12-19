@@ -17,6 +17,8 @@ const CompanySettings = lazy(() =>
 const History = lazy(() => import('./pages/History').then((m) => ({ default: m.History })));
 const Limits = lazy(() => import('./pages/Limits').then((m) => ({ default: m.Limits })));
 
+const Compare = lazy(() => import('./pages/Compare'));
+const Report = lazy(() => import('./pages/Report'));
 const Dashboard = lazy(() => import('./pages/Dashboard').then((m) => ({ default: m.Dashboard })));
 const Employees = lazy(() => import('./pages/Employees').then((m) => ({ default: m.Employees })));
 const EmployeeDetails = lazy(() =>
@@ -79,6 +81,7 @@ createRoot(document.getElementById('root')!).render(
                 <Route index element={<Home />} />
                 <Route path="chat" element={<ChatPage />} />
                 <Route path="chat/:id" element={<ChatPage />} />
+                <Route path="compare" element={<Compare />} />
                 <Route path="history" element={<History />} />
                 <Route path="assistants" element={<Assistants />} />
                 <Route path="knowledge" element={<Knowledge />} />
@@ -95,6 +98,7 @@ createRoot(document.getElementById('root')!).render(
                   <Route path="admin/budgets" element={<Budgets />} />
                   <Route path="admin/audit" element={<Audit />} />
                   <Route path="admin/company" element={<CompanySettings />} />
+                  <Route path="admin/report" element={<Report />} />
                   <Route path="admin/analytics" element={<Analytics />} />
                 </Route>
               </Route>

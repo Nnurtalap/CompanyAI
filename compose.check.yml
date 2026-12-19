@@ -1,0 +1,34 @@
+# Disposable database and Redis. No published ports or application credentials.
+name: companyai-check
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: companyai
+      POSTGRES_DB: companyai
+      POSTGRES_PASSWORD: check-only
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U companyai -d companyai"]
+      interval: 2s
+      timeout: 5s
+      retries: 25
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 5s
+      retries: 25
+  checks:
+    build: ./backend
+    environment:
+      DATABASE_URL: postgresql+asyncpg://companyai:check-only@postgres:5432/companyai
+      REDIS_URL: redis://redis:6379/0
+    command: ["python", "scripts/check_pilot.py"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy

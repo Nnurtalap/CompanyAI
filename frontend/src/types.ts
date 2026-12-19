@@ -82,6 +82,7 @@ export interface Chat {
   messages?: Message[];
 }
 export interface Usage {
+  duration_ms: number | null;
   id: string;
   model_label: string;
   input_tokens: number;
